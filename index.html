@@ -1,0 +1,1639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Money &amp; Debt" />
+  <title>Money &amp; Debt — Mobile App</title>
+  <link rel="manifest" id="pwaManifest" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"] {
+      accent-color: #059669;
+    }
+    @keyframes cardPulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); border-color: #10b981; }
+      70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); border-color: #34d399; }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes kpiBounce {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.28); }
+      65% { transform: scale(0.98); }
+      100% { transform: scale(1); }
+    }
+    @keyframes stampSlam {
+      0% { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+      30% { opacity: 1; transform: scale(0.95) rotate(-8deg); }
+      45% { transform: scale(1.04) rotate(-8deg); }
+      80% { opacity: 1; transform: scale(1) rotate(-8deg); }
+      100% { opacity: 0; transform: scale(1.05) rotate(-8deg); }
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-payment-card { animation: cardPulse 1s ease-out; }
+    .animate-kpi-bounce { animation: kpiBounce 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+    .animate-stamp { animation: stampSlam 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .animate-sheet-up { animation: sheetUp 0.24s cubic-bezier(0.16, 1, 0.3, 1); }
+  </style>
+</head>
+<body class="bg-slate-200/80 text-slate-800 min-h-screen antialiased overflow-x-hidden">
+  <!-- Mobile App Shell -->
+  <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl sm:border-x sm:border-slate-200/80 relative flex flex-col pb-24">
+
+    <!-- Sticky Native-Style Top App Bar -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-500 flex items-center justify-center font-extrabold text-sm text-white shrink-0">₹</div>
+        <div class="min-w-0">
+          <h1 id="appHeaderTitle" class="text-sm font-bold tracking-tight truncate">Savings &amp; Expenses</h1>
+          <p id="appHeaderSub" class="text-[11px] text-slate-400 truncate">Layer 1 • Daily Cashflow</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button
+          id="downloadPdfBtn"
+          type="button"
+          class="px-2.5 py-1.5 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition flex items-center gap-1"
+        >
+          <span>PDF</span>
+        </button>
+        <button
+          id="menuBtn"
+          type="button"
+          aria-label="More options"
+          class="px-2.5 py-1.5 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition"
+        >
+          ⋯
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- LAYER 1: SAVINGS & EXPENSE TRACKER                        -->
+    <!-- ========================================================= -->
+    <main id="layer1View" class="px-4 pt-4 space-y-4 flex-1">
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-3 gap-2.5" aria-label="Savings and Expense Summary">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Savings</p>
+          <p id="l1IncomeValue" class="text-base font-bold text-emerald-600 mt-0.5 truncate">₹0</p>
+          <p id="l1IncomeCount" class="text-[10px] text-slate-400 mt-0.5 truncate">0 entries</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Expenses</p>
+          <p id="l1ExpenseValue" class="text-base font-bold text-rose-600 mt-0.5 truncate">₹0</p>
+          <p id="l1ExpenseCount" class="text-[10px] text-slate-400 mt-0.5 truncate">0 items</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Net</p>
+          <p id="l1NetValue" class="text-base font-bold text-slate-900 mt-0.5 truncate">₹0</p>
+          <p class="text-[10px] text-slate-400 mt-0.5 truncate">Balance</p>
+        </div>
+      </section>
+
+      <!-- Emergency Savings Goal -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs" aria-label="Savings Goal">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h2 class="text-xs font-bold text-slate-900">Emergency Savings Goal</h2>
+          <div class="flex items-center gap-1.5">
+            <label for="l1GoalInput" class="text-[11px] text-slate-500">Target ₹</label>
+            <input
+              id="l1GoalInput"
+              type="number"
+              min="1000"
+              step="1000"
+              value="50000"
+              class="w-20 px-2 py-1 text-xs font-semibold rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="l1GoalBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex justify-between text-[11px] text-slate-500 mt-1.5">
+          <span id="l1GoalCurrent">Saved: ₹0</span>
+          <span id="l1GoalPct" class="font-bold text-emerald-700">0%</span>
+        </div>
+      </section>
+
+      <!-- Layer 1 Charts (Tabbed for Mobile) -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs" aria-label="Savings and Expense Charts">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs font-bold text-slate-900">Visual Overview</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Layer 1 Chart Switcher">
+            <button type="button" data-l1chart="bar" class="l1-chart-btn px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white text-slate-900 shadow-xs">Bars</button>
+            <button type="button" data-l1chart="doughnut" class="l1-chart-btn px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-600">Expenses</button>
+          </div>
+        </div>
+        <div id="l1BarWrapper" class="relative h-52">
+          <canvas id="l1BarChart"></canvas>
+        </div>
+        <div id="l1DoughnutWrapper" class="relative h-52 hidden">
+          <canvas id="l1DoughnutChart"></canvas>
+        </div>
+        <div id="l1ChartEmpty" class="hidden h-52 flex items-center justify-center text-xs text-slate-400">
+          Tap + Add below to log savings or expenses.
+        </div>
+      </section>
+
+      <!-- Recent Entries List -->
+      <section class="space-y-2.5" aria-label="Recent Entries">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Entries</h2>
+          <div class="flex items-center gap-1" role="group" aria-label="Filter entries">
+            <button type="button" data-l1filter="all" class="l1-filter-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-900 text-white">All</button>
+            <button type="button" data-l1filter="savings" class="l1-filter-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200">Savings</button>
+            <button type="button" data-l1filter="expense" class="l1-filter-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200">Expenses</button>
+          </div>
+        </div>
+        <div id="l1List" class="space-y-2"></div>
+      </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- LAYER 2: DEBT & LOANS TRACKER                             -->
+    <!-- ========================================================= -->
+    <main id="layer2View" class="px-4 pt-4 space-y-4 flex-1 hidden">
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-3 gap-2.5" aria-label="Debt Summary">
+        <div id="totalDebtCard" class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs transition-colors duration-300">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Debt</p>
+          <p id="totalDebtValue" class="text-base font-bold text-slate-900 mt-0.5 truncate">₹0</p>
+          <p id="accountCountNote" class="text-[10px] text-slate-400 mt-0.5 truncate">0 accounts</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Min / Mo</p>
+          <p id="totalMinValue" class="text-base font-bold text-slate-900 mt-0.5 truncate">₹0</p>
+          <p class="text-[10px] text-slate-400 mt-0.5 truncate">Minimum due</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Top APR</p>
+          <p id="highestAprValue" class="text-base font-bold text-amber-600 mt-0.5 truncate">0%</p>
+          <p id="highestAprName" class="text-[10px] text-slate-400 mt-0.5 truncate">None</p>
+        </div>
+      </section>
+
+      <!-- Mobile Tabbed Charts -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs" aria-label="Debt Charts">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs font-bold text-slate-900">Debt Visuals</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Debt Chart Switcher">
+            <button type="button" data-mainchart="balances" class="mainchart-btn px-2 py-1 text-[10px] font-semibold rounded-md bg-white text-slate-900 shadow-xs">Bars</button>
+            <button type="button" data-mainchart="doughnut" class="mainchart-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600">Share</button>
+            <button type="button" data-mainchart="apr" class="mainchart-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600">APR %</button>
+            <button type="button" data-mainchart="payoff" class="mainchart-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600">Curve</button>
+          </div>
+        </div>
+        <div id="mainChartWrapper" class="relative h-52">
+          <canvas id="debtMainChart"></canvas>
+        </div>
+        <div id="mainChartEmpty" class="hidden h-52 flex items-center justify-center text-xs text-slate-400">
+          Tap + Add below to add a loan or credit card.
+        </div>
+      </section>
+
+      <!-- Compact Payoff Simulator -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs" aria-label="Payoff Simulator">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-xs font-bold text-slate-900">What-If Simulator</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Payoff Strategy">
+            <button type="button" data-strategy="avalanche" class="strategy-btn px-2 py-1 text-[10px] font-semibold rounded-md bg-white text-slate-900 shadow-xs">Avalanche</button>
+            <button type="button" data-strategy="snowball" class="strategy-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600">Snowball</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs mb-1">
+          <label for="extraPaymentSlider" class="text-slate-600 font-medium">Extra / month</label>
+          <span id="extraPaymentLabel" class="font-bold text-emerald-700">₹2,000 / mo</span>
+        </div>
+        <input id="extraPaymentSlider" type="range" min="0" max="25000" step="500" value="2000" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer mb-3" />
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+            <p class="text-[10px] text-slate-500">Debt-Free</p>
+            <p id="simMonthsValue" class="text-xs font-bold text-slate-900 mt-0.5">—</p>
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
+            <p class="text-[10px] text-emerald-700">Time Saved</p>
+            <p id="simTimeSavedValue" class="text-xs font-bold text-emerald-700 mt-0.5">—</p>
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
+            <p class="text-[10px] text-emerald-700">Int. Saved</p>
+            <p id="simInterestSavedValue" class="text-xs font-bold text-emerald-700 mt-0.5">—</p>
+          </div>
+        </div>
+        <p id="simTargetNote" class="text-[11px] text-slate-500 mt-2"></p>
+      </section>
+
+      <!-- Accounts List -->
+      <section class="space-y-3" aria-label="Your Accounts">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-slate-900">Your Accounts</h2>
+          <div class="flex items-center gap-1.5">
+            <select id="sortSelect" aria-label="Sort accounts" class="px-2 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-700 border border-slate-200">
+              <option value="apr_desc">Highest %</option>
+              <option value="balance_asc">Lowest ₹</option>
+              <option value="balance_desc">Highest ₹</option>
+              <option value="newest">Newest</option>
+            </select>
+            <div class="flex items-center gap-1" role="group" aria-label="Filter accounts">
+              <button type="button" data-filter="all" class="filter-btn px-2 py-1 text-[11px] font-semibold rounded-lg bg-slate-900 text-white">All</button>
+              <button type="button" data-filter="credit_card" class="filter-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200">Cards</button>
+              <button type="button" data-filter="loan" class="filter-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200">Loans</button>
+            </div>
+          </div>
+        </div>
+        <div id="accountsList" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- Fixed Mobile Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2 flex items-center justify-around z-30" aria-label="Bottom Navigation">
+      <button
+        type="button"
+        data-layer="layer1"
+        class="layer-tab flex-1 py-1.5 flex flex-col items-center gap-0.5 text-slate-900 font-semibold"
+      >
+        <span class="text-base leading-none">💰</span>
+        <span class="text-[11px]">Savings</span>
+      </button>
+
+      <button
+        id="openAddSheetBtn"
+        type="button"
+        class="mx-2 px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition active:scale-95"
+      >
+        + Add
+      </button>
+
+      <button
+        type="button"
+        data-layer="layer2"
+        class="layer-tab flex-1 py-1.5 flex flex-col items-center gap-0.5 text-slate-400 font-medium"
+      >
+        <span class="text-base leading-none">💳</span>
+        <span class="text-[11px]">Debt &amp; Loans</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- FX Canvas for Energy Beam Animation -->
+  <canvas id="fxCanvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+  <!-- Quick Add Bottom Sheet Modal (Supports both Layer 1 and Layer 2) -->
+  <div id="addSheetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-end justify-center z-40">
+    <div class="animate-sheet-up bg-white rounded-t-3xl max-w-md w-full p-5 pb-7 shadow-2xl border-t border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center justify-between mb-4">
+        <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Add Mode">
+          <button type="button" data-addmode="l1" class="add-mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs">Savings / Expense</button>
+          <button type="button" data-addmode="l2" class="add-mode-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600">Loan / Card</button>
+        </div>
+        <button id="closeAddSheetBtn" type="button" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1">Close</button>
+      </div>
+
+      <!-- Layer 1 Form -->
+      <form id="l1Form" class="space-y-3.5" novalidate>
+        <div>
+          <label for="l1Type" class="block text-xs font-medium text-slate-700 mb-1">Entry Type</label>
+          <select id="l1Type" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="expense">Expense (-)</option>
+            <option value="savings">Savings (+)</option>
+          </select>
+        </div>
+        <div>
+          <label for="l1Title" class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+          <input id="l1Title" type="text" placeholder="e.g., Groceries, Rent, Emergency Fund" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="l1Amount" class="block text-xs font-medium text-slate-700 mb-1">Amount (₹)</label>
+          <input id="l1Amount" type="number" min="1" step="any" placeholder="2500" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <p id="l1Error" class="text-xs text-rose-600 hidden"></p>
+        <button type="submit" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-sm transition">+ Save Entry</button>
+      </form>
+
+      <!-- Layer 2 Form -->
+      <form id="debtForm" class="space-y-3.5 hidden" novalidate>
+        <div>
+          <label for="accountName" class="block text-xs font-medium text-slate-700 mb-1">Account Name</label>
+          <input id="accountName" type="text" placeholder="e.g., HDFC Credit Card or Car Loan" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="accountType" class="block text-xs font-medium text-slate-700 mb-1">Type</label>
+          <select id="accountType" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="credit_card">Credit Card</option>
+            <option value="loan">Loan</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="accountBalance" class="block text-xs font-medium text-slate-700 mb-1">Balance (₹)</label>
+            <input id="accountBalance" type="number" min="0" step="any" placeholder="25000" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="accountApr" class="block text-xs font-medium text-slate-700 mb-1">APR (%)</label>
+            <input id="accountApr" type="number" min="0" max="100" step="0.1" placeholder="18.5" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label for="accountMinPayment" class="block text-xs font-medium text-slate-700 mb-1">Minimum Monthly Payment (₹)</label>
+          <input id="accountMinPayment" type="number" min="0" step="any" placeholder="1500" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <p id="formError" class="text-xs text-rose-600 hidden"></p>
+        <button type="submit" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">+ Add Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- More Menu Modal (Install PWA, Samples, Clear All) -->
+  <div id="menuModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-end justify-center z-40">
+    <div class="animate-sheet-up bg-white rounded-t-3xl max-w-md w-full p-5 pb-8 shadow-2xl border-t border-slate-200 space-y-2.5">
+      <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-3"></div>
+      <h3 class="text-sm font-bold text-slate-900 px-1">App Options</h3>
+
+      <button id="installPwaBtn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">
+        <p class="text-xs font-bold">Install on Phone Home Screen (PWA)</p>
+        <p class="text-[11px] text-emerald-700 mt-0.5">Use this like a native app on Android or iPhone.</p>
+      </button>
+
+      <div id="installGuideBox" class="hidden px-4 py-3 rounded-xl bg-slate-100 text-[11px] text-slate-700 space-y-1">
+        <p class="font-bold text-slate-900">How to add to your phone:</p>
+        <p><strong>iPhone (Safari):</strong> Tap the <strong>Share</strong> icon, then tap <strong>Add to Home Screen</strong>.</p>
+        <p><strong>Android (Chrome):</strong> Tap the <strong>⋮ Menu</strong>, then tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+      </div>
+
+      <button id="resetSamplesBtn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+        Load Sample Data
+      </button>
+
+      <button id="clearAllBtn" type="button" class="w-full text-left px-4 py-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition">
+        Clear All Data
+      </button>
+
+      <button id="closeMenuBtn" type="button" class="w-full py-2.5 text-xs font-semibold text-slate-500 hover:text-slate-800">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- Edit Account Modal -->
+  <div id="editModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold text-slate-900">Edit Account</h3>
+        <button id="closeEditBtn" type="button" class="text-xs text-slate-500 hover:text-slate-800">Close</button>
+      </div>
+      <form id="editForm" class="space-y-3" novalidate>
+        <input id="editId" type="hidden" />
+        <div>
+          <label for="editName" class="block text-xs font-medium text-slate-700 mb-1">Account Name</label>
+          <input id="editName" type="text" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label for="editType" class="block text-xs font-medium text-slate-700 mb-1">Type</label>
+          <select id="editType" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white">
+            <option value="credit_card">Credit Card</option>
+            <option value="loan">Loan</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editBalance" class="block text-xs font-medium text-slate-700 mb-1">Balance (₹)</label>
+            <input id="editBalance" type="number" min="0" step="any" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label for="editApr" class="block text-xs font-medium text-slate-700 mb-1">APR (%)</label>
+            <input id="editApr" type="number" min="0" max="100" step="0.1" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <label for="editMinPayment" class="block text-xs font-medium text-slate-700 mb-1">Minimum Monthly Payment (₹)</label>
+          <input id="editMinPayment" type="number" min="0" step="any" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" />
+        </div>
+        <p id="editError" class="text-xs text-rose-600 hidden"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelEditBtn" type="button" class="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-lg">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Clear All Confirmation Modal -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-slate-200">
+      <h3 class="text-sm font-bold text-slate-900">Clear all data?</h3>
+      <p class="text-xs text-slate-500 mt-1">This removes all savings, expenses, loans, and cards.</p>
+      <div class="flex justify-end gap-2 mt-4">
+        <button id="cancelClearBtn" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg">Cancel</button>
+        <button id="confirmClearBtn" type="button" class="px-3.5 py-2 text-xs font-semibold text-white bg-rose-600 rounded-lg">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50 whitespace-nowrap"></div>
+
+  <script>
+    // Dynamic PWA Manifest for Add to Home Screen
+    (function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#0f172a"/><circle cx="96" cy="96" r="62" fill="#10b981"/><text x="96" y="116" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="76" fill="#ffffff">₹</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+        const manifest = {
+          name: 'Money & Debt Tracker',
+          short_name: 'MoneyDebt',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f8fafc',
+          theme_color: '#0f172a',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        document.getElementById('pwaManifest').setAttribute('href', URL.createObjectURL(blob));
+      } catch (e) {}
+    })();
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    const DEBT_STORAGE_KEY = 'debt_tracker_v1_accounts';
+    const L1_STORAGE_KEY = 'savings_expense_v1_items';
+    const L1_GOAL_KEY = 'savings_goal_v1';
+
+    const DEFAULT_L1_ITEMS = [
+      { id: 'tx-2', type: 'savings', title: 'Emergency Fund', amount: 35000 },
+      { id: 'tx-3', type: 'expense', title: 'House Rent & Utilities', amount: 16500 },
+      { id: 'tx-4', type: 'expense', title: 'Groceries', amount: 6800 },
+      { id: 'tx-5', type: 'expense', title: 'Metro & Fuel', amount: 3200 }
+    ];
+
+    const DEFAULT_ACCOUNTS = [
+      { id: 'sample-1', name: 'Sample Credit Card', type: 'credit_card', balance: 45000, originalBalance: 60000, apr: 36.0, minPayment: 2250 },
+      { id: 'sample-2', name: 'Sample Personal Loan', type: 'loan', balance: 120000, originalBalance: 150000, apr: 13.5, minPayment: 4200 }
+    ];
+
+    const CHART_COLORS = ['#059669', '#4f46e5', '#0284c7', '#d97706', '#e11d48', '#7c3aed', '#0d9488'];
+
+    let activeLayer = 'layer1';
+    let l1Items = [];
+    let l1Goal = 50000;
+    let l1Filter = 'all';
+    let l1ChartMode = 'bar';
+    let l1BarChart = null;
+    let l1DoughnutChart = null;
+
+    let accounts = [];
+    let currentFilter = 'all';
+    let currentSort = 'apr_desc';
+    let currentStrategy = 'avalanche';
+    let extraPayment = 2000;
+    let mainChartMode = 'balances';
+    let mainChart = null;
+    let activeBeamRaf = null;
+
+    function normalizeAccount(acc) {
+      const balance = Math.max(0, Number(acc.balance) || 0);
+      const originalBalance = Math.max(balance, Number(acc.originalBalance) || balance);
+      return {
+        id: acc.id || ('acc-' + Date.now() + Math.random().toString(16).slice(2, 6)),
+        name: String(acc.name || 'Unnamed Account'),
+        type: acc.type === 'loan' ? 'loan' : 'credit_card',
+        balance,
+        originalBalance,
+        apr: Math.max(0, Number(acc.apr) || 0),
+        minPayment: Math.max(0, Number(acc.minPayment) || 0)
+      };
+    }
+
+    function loadAllData() {
+      try {
+        const savedL1 = localStorage.getItem(L1_STORAGE_KEY);
+        l1Items = savedL1
+          ? JSON.parse(savedL1).filter(i => i.type === 'savings' || i.type === 'expense')
+          : DEFAULT_L1_ITEMS.map(i => ({ ...i }));
+        const savedGoal = localStorage.getItem(L1_GOAL_KEY);
+        if (savedGoal && Number(savedGoal) > 0) l1Goal = Number(savedGoal);
+      } catch (e) {
+        l1Items = DEFAULT_L1_ITEMS.map(i => ({ ...i }));
+      }
+      document.getElementById('l1GoalInput').value = l1Goal;
+
+      try {
+        const savedDebt = localStorage.getItem(DEBT_STORAGE_KEY);
+        if (savedDebt) {
+          const parsed = JSON.parse(savedDebt);
+          if (Array.isArray(parsed)) {
+            accounts = parsed.map(normalizeAccount);
+            return;
+          }
+        }
+      } catch (e) {}
+      accounts = DEFAULT_ACCOUNTS.map(normalizeAccount);
+    }
+
+    function saveL1Data() {
+      try {
+        localStorage.setItem(L1_STORAGE_KEY, JSON.stringify(l1Items));
+        localStorage.setItem(L1_GOAL_KEY, String(l1Goal));
+      } catch (e) {}
+    }
+
+    function saveAccounts() {
+      try {
+        localStorage.setItem(DEBT_STORAGE_KEY, JSON.stringify(accounts));
+      } catch (e) {}
+    }
+
+    function formatINR(amount) {
+      const safe = Number.isFinite(amount) ? amount : 0;
+      const sign = safe < 0 ? '-' : '';
+      return sign + '₹' + Math.round(Math.abs(safe)).toLocaleString('en-IN');
+    }
+
+    function formatINR_PDF(amount) {
+      const safe = Number.isFinite(amount) ? amount : 0;
+      const sign = safe < 0 ? '-' : '';
+      return sign + 'Rs. ' + Math.round(Math.abs(safe)).toLocaleString('en-IN');
+    }
+
+    function formatMonths(months) {
+      if (!Number.isFinite(months) || months <= 0) return '0 mos';
+      if (months >= 360) return '30+ yrs';
+      const yrs = Math.floor(months / 12);
+      const rem = months % 12;
+      if (yrs === 0) return `${rem}m`;
+      if (rem === 0) return `${yrs}y`;
+      return `${yrs}y ${rem}m`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => toast.classList.add('opacity-0'), 2200);
+    }
+
+    // Bottom Tab Layer Switching
+    function switchLayer(layer) {
+      activeLayer = layer;
+      const l1 = document.getElementById('layer1View');
+      const l2 = document.getElementById('layer2View');
+      const title = document.getElementById('appHeaderTitle');
+      const sub = document.getElementById('appHeaderSub');
+
+      document.querySelectorAll('.layer-tab').forEach(btn => {
+        const isCurrent = btn.dataset.layer === layer;
+        btn.className = isCurrent
+          ? 'layer-tab flex-1 py-1.5 flex flex-col items-center gap-0.5 text-slate-900 font-semibold'
+          : 'layer-tab flex-1 py-1.5 flex flex-col items-center gap-0.5 text-slate-400 font-medium';
+      });
+
+      if (layer === 'layer1') {
+        l1.classList.remove('hidden');
+        l2.classList.add('hidden');
+        title.textContent = 'Savings & Expenses';
+        sub.textContent = 'Layer 1 • Daily Cashflow';
+        renderLayer1();
+      } else {
+        l1.classList.add('hidden');
+        l2.classList.remove('hidden');
+        title.textContent = 'Debt & Loans';
+        sub.textContent = 'Layer 2 • Payoff & Simulator';
+        renderLayer2();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.layer-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchLayer(btn.dataset.layer));
+    });
+
+    // Layer 1 Rendering
+    function renderLayer1Summary() {
+      const savingsItems = l1Items.filter(i => i.type === 'savings');
+      const expenseItems = l1Items.filter(i => i.type === 'expense');
+      const totalIn = savingsItems.reduce((s, i) => s + i.amount, 0);
+      const totalOut = expenseItems.reduce((s, i) => s + i.amount, 0);
+      const net = totalIn - totalOut;
+
+      document.getElementById('l1IncomeValue').textContent = formatINR(totalIn);
+      document.getElementById('l1IncomeCount').textContent = `${savingsItems.length} entr${savingsItems.length === 1 ? 'y' : 'ies'}`;
+      document.getElementById('l1ExpenseValue').textContent = formatINR(totalOut);
+      document.getElementById('l1ExpenseCount').textContent = `${expenseItems.length} item${expenseItems.length === 1 ? '' : 's'}`;
+
+      const netEl = document.getElementById('l1NetValue');
+      netEl.textContent = formatINR(net);
+      netEl.className = net >= 0
+        ? 'text-base font-bold text-emerald-700 mt-0.5 truncate'
+        : 'text-base font-bold text-rose-600 mt-0.5 truncate';
+
+      const pct = l1Goal > 0 ? Math.min(100, Math.max(0, Math.round((totalIn / l1Goal) * 100))) : 0;
+      document.getElementById('l1GoalBar').style.width = `${pct}%`;
+      document.getElementById('l1GoalCurrent').textContent = `Saved: ${formatINR(totalIn)} of ${formatINR(l1Goal)}`;
+      document.getElementById('l1GoalPct').textContent = `${pct}%`;
+    }
+
+    function renderLayer1Charts() {
+      if (typeof Chart === 'undefined' || activeLayer !== 'layer1') return;
+
+      const bWrap = document.getElementById('l1BarWrapper');
+      const dWrap = document.getElementById('l1DoughnutWrapper');
+      const empty = document.getElementById('l1ChartEmpty');
+      const expenses = l1Items.filter(i => i.type === 'expense');
+
+      if (l1Items.length === 0 || (l1ChartMode === 'doughnut' && expenses.length === 0)) {
+        bWrap.classList.add('hidden');
+        dWrap.classList.add('hidden');
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      if (l1ChartMode === 'bar') {
+        bWrap.classList.remove('hidden');
+        dWrap.classList.add('hidden');
+        const savingsTotal = l1Items.filter(i => i.type === 'savings').reduce((s, i) => s + i.amount, 0);
+        const expenseTotal = expenses.reduce((s, i) => s + i.amount, 0);
+
+        if (l1BarChart) l1BarChart.destroy();
+        l1BarChart = new Chart(document.getElementById('l1BarChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: ['Savings', 'Expenses'],
+            datasets: [{
+              data: [savingsTotal, expenseTotal],
+              backgroundColor: ['#059669', '#e11d48'],
+              borderRadius: 8,
+              maxBarThickness: 48
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (ctx) => ` ${formatINR(ctx.raw)}` } }
+            },
+            scales: {
+              x: { grid: { display: false } },
+              y: { beginAtZero: true, ticks: { callback: (v) => '₹' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v) } }
+            }
+          }
+        });
+      } else {
+        bWrap.classList.add('hidden');
+        dWrap.classList.remove('hidden');
+        const byItem = {};
+        expenses.forEach(e => { byItem[e.title] = (byItem[e.title] || 0) + e.amount; });
+        const labels = Object.keys(byItem);
+        const data = Object.values(byItem);
+
+        if (l1DoughnutChart) l1DoughnutChart.destroy();
+        l1DoughnutChart = new Chart(document.getElementById('l1DoughnutChart').getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data,
+              backgroundColor: labels.map((_, idx) => CHART_COLORS[idx % CHART_COLORS.length]),
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 10 } } },
+              tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.raw)}` } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderLayer1List() {
+      const list = document.getElementById('l1List');
+      const filtered = l1Items.filter(item => {
+        if (l1Filter === 'all') return true;
+        if (l1Filter === 'savings') return item.type === 'savings';
+        return item.type === 'expense';
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No entries yet. Tap <strong>+ Add</strong> below.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => {
+        const isExpense = item.type === 'expense';
+        const badgeClass = isExpense ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        const typeLabel = isExpense ? 'Expense' : 'Savings';
+        const amountClass = isExpense ? 'text-rose-600' : 'text-emerald-600';
+        const sign = isExpense ? '-' : '+';
+
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-3 shadow-xs flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <p class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(item.title)}</p>
+              <span class="px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 ${badgeClass}">${typeLabel}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-bold ${amountClass}">${sign}${formatINR(item.amount)}</span>
+              <button type="button" data-l1delete="${escapeHtml(item.id)}" class="px-2 py-1 text-[11px] text-slate-400 hover:text-rose-600 rounded-lg">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLayer1() {
+      renderLayer1Summary();
+      renderLayer1Charts();
+      renderLayer1List();
+    }
+
+    document.querySelectorAll('.l1-chart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        l1ChartMode = btn.dataset.l1chart;
+        document.querySelectorAll('.l1-chart-btn').forEach(b => {
+          const active = b.dataset.l1chart === l1ChartMode;
+          b.className = active
+            ? 'l1-chart-btn px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white text-slate-900 shadow-xs'
+            : 'l1-chart-btn px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-600';
+        });
+        renderLayer1Charts();
+      });
+    });
+
+    document.getElementById('l1GoalInput').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!Number.isNaN(val) && val > 0) {
+        l1Goal = val;
+        saveL1Data();
+        renderLayer1Summary();
+      }
+    });
+
+    document.querySelectorAll('.l1-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        l1Filter = btn.dataset.l1filter;
+        document.querySelectorAll('.l1-filter-btn').forEach(b => {
+          const active = b.dataset.l1filter === l1Filter;
+          b.className = active
+            ? 'l1-filter-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-900 text-white'
+            : 'l1-filter-btn px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200';
+        });
+        renderLayer1List();
+      });
+    });
+
+    document.getElementById('l1List').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-l1delete]');
+      if (!btn) return;
+      l1Items = l1Items.filter(i => i.id !== btn.dataset.l1delete);
+      saveL1Data();
+      renderLayer1();
+      showToast('Entry removed');
+    });
+
+    // Energy Beam + Stamp Payment Animation
+    function animateTotalDebt(fromVal, toVal) {
+      const el = document.getElementById('totalDebtValue');
+      const card = document.getElementById('totalDebtCard');
+      if (!el || fromVal === toVal) return;
+
+      if (card) {
+        card.classList.add('border-emerald-400', 'bg-emerald-50/40');
+        setTimeout(() => card.classList.remove('border-emerald-400', 'bg-emerald-50/40'), 1400);
+      }
+
+      const start = performance.now();
+      function step(now) {
+        const t = Math.min(1, (now - start) / 800);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = formatINR(fromVal + (toVal - fromVal) * eased);
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function triggerPaymentAnimation(accountId, paidAmount, isPaidOff, prevTotal, newTotal) {
+      animateTotalDebt(prevTotal, newTotal);
+
+      const card = document.querySelector(`#accountsList article[data-id="${CSS.escape(accountId)}"]`);
+      const kpiCard = document.getElementById('totalDebtCard');
+      const canvas = document.getElementById('fxCanvas');
+
+      const existingHud = document.getElementById('beamHudTarget');
+      if (existingHud) existingHud.remove();
+
+      if (canvas) {
+        if (activeBeamRaf) {
+          cancelAnimationFrame(activeBeamRaf);
+          activeBeamRaf = null;
+        }
+
+        let targetEl = kpiCard;
+        const kpiRect = kpiCard ? kpiCard.getBoundingClientRect() : null;
+        const isKpiVisible = kpiRect && kpiRect.top >= 60 && kpiRect.bottom <= window.innerHeight;
+
+        if (!isKpiVisible) {
+          const hud = document.createElement('div');
+          hud.id = 'beamHudTarget';
+          hud.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-4 py-2 rounded-2xl shadow-2xl border border-emerald-400/60 flex items-center gap-2.5';
+          hud.innerHTML = `
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Total Debt</span>
+            <span id="hudDebtValue" class="text-sm font-extrabold">${formatINR(prevTotal)}</span>
+          `;
+          document.body.appendChild(hud);
+          targetEl = hud;
+
+          const hudNum = document.getElementById('hudDebtValue');
+          const hudStart = performance.now();
+          function rollHud(now) {
+            const p = Math.min(1, (now - hudStart) / 800);
+            const eased = 1 - Math.pow(1 - p, 3);
+            if (hudNum) hudNum.textContent = formatINR(prevTotal + (newTotal - prevTotal) * eased);
+            if (p < 1) requestAnimationFrame(rollHud);
+          }
+          requestAnimationFrame(rollHud);
+          setTimeout(() => { if (hud && hud.parentNode) hud.remove(); }, 2100);
+        }
+
+        const targetRect = targetEl.getBoundingClientRect();
+        const tx = targetRect.left + targetRect.width / 2;
+        const ty = Math.max(48, targetRect.top + targetRect.height / 2);
+
+        const srcRect = card
+          ? card.getBoundingClientRect()
+          : { left: window.innerWidth * 0.5, top: window.innerHeight * 0.65, width: 120, height: 60 };
+        const sx = srcRect.left + srcRect.width / 2;
+        const sy = Math.min(window.innerHeight - 80, Math.max(80, srcRect.top + 30));
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        canvas.classList.remove('hidden');
+        canvas.style.display = 'block';
+        const ctx = canvas.getContext('2d');
+
+        const cx = (sx + tx) / 2 - 40;
+        const cy = Math.min(sy, ty) - 35;
+        const orbs = Array.from({ length: 16 }, (_, i) => ({ t: -i * 0.04, r: 5 + (i % 3) * 2 }));
+
+        function stepBeam() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let active = false;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(cx, cy, tx, ty);
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+          ctx.lineWidth = 6;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
+
+          for (const o of orbs) {
+            o.t += 0.038;
+            if (o.t >= 0 && o.t <= 1) {
+              active = true;
+              const u = 1 - o.t;
+              const x = u * u * sx + 2 * u * o.t * cx + o.t * o.t * tx;
+              const y = u * u * sy + 2 * u * o.t * cy + o.t * o.t * ty;
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(x, y, o.r, 0, Math.PI * 2);
+              ctx.fillStyle = '#34d399';
+              ctx.shadowColor = '#10b981';
+              ctx.shadowBlur = 14;
+              ctx.fill();
+              ctx.restore();
+            } else if (o.t < 0) {
+              active = true;
+            }
+          }
+
+          if (active) {
+            activeBeamRaf = requestAnimationFrame(stepBeam);
+          } else {
+            activeBeamRaf = null;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvas.classList.add('hidden');
+            canvas.style.display = 'none';
+            if (targetEl) {
+              targetEl.classList.add('animate-kpi-bounce');
+              setTimeout(() => targetEl.classList.remove('animate-kpi-bounce'), 750);
+            }
+          }
+        }
+        activeBeamRaf = requestAnimationFrame(stepBeam);
+      }
+
+      if (card) {
+        card.classList.add('relative', 'animate-payment-card');
+        const stamp = document.createElement('div');
+        stamp.className = 'animate-stamp pointer-events-none absolute right-4 top-4 px-2.5 py-1 border-2 border-emerald-600 text-emerald-700 bg-emerald-50/95 rounded-lg text-[11px] font-extrabold tracking-widest uppercase shadow-sm z-20';
+        stamp.textContent = isPaidOff ? 'CLEARED!' : `PAID -${formatINR(paidAmount)}`;
+        card.appendChild(stamp);
+        setTimeout(() => {
+          stamp.remove();
+          card.classList.remove('animate-payment-card');
+        }, 1450);
+      }
+    }
+
+    // Layer 2 Logic
+    function simulatePayoff(list, extraMonthly, strategy) {
+      const active = list.filter(a => a.balance > 0).map(a => ({ ...a }));
+      if (active.length === 0) return { months: 0, totalInterest: 0, firstTarget: null, series: [0] };
+
+      const sortFn = strategy === 'snowball' ? (a, b) => a.balance - b.balance : (a, b) => b.apr - a.apr;
+      active.sort(sortFn);
+      const firstTarget = active[0].name;
+
+      let months = 0;
+      let totalInterest = 0;
+      const series = [Math.round(active.reduce((s, a) => s + a.balance, 0))];
+
+      while (months < 360 && active.some(a => a.balance > 0.01)) {
+        months++;
+        for (const acc of active) {
+          if (acc.balance <= 0) continue;
+          const monthlyInterest = acc.balance * (acc.apr / 100 / 12);
+          totalInterest += monthlyInterest;
+          acc.balance += monthlyInterest;
+          const minPay = Math.min(acc.balance, acc.minPayment > 0 ? acc.minPayment : acc.balance);
+          acc.balance -= minPay;
+          if (acc.balance <= 0.01) acc.balance = 0;
+        }
+        let extraPool = extraMonthly;
+        active.sort(sortFn);
+        for (const acc of active) {
+          if (extraPool <= 0) break;
+          if (acc.balance <= 0) continue;
+          const pay = Math.min(acc.balance, extraPool);
+          acc.balance -= pay;
+          extraPool -= pay;
+          if (acc.balance <= 0.01) acc.balance = 0;
+        }
+        series.push(Math.round(active.reduce((s, a) => s + a.balance, 0)));
+      }
+      return { months, totalInterest, firstTarget, series };
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined' || activeLayer !== 'layer2') return;
+
+      const active = accounts.filter(a => a.balance > 0);
+      const mWrapper = document.getElementById('mainChartWrapper');
+      const mEmpty = document.getElementById('mainChartEmpty');
+
+      if (accounts.length === 0 || ((mainChartMode === 'payoff' || mainChartMode === 'doughnut') && active.length === 0)) {
+        mWrapper.classList.add('hidden');
+        mEmpty.classList.remove('hidden');
+        mEmpty.classList.add('flex');
+        if (mainChart) { mainChart.destroy(); mainChart = null; }
+        return;
+      }
+
+      mWrapper.classList.remove('hidden');
+      mEmpty.classList.add('hidden');
+      mEmpty.classList.remove('flex');
+
+      if (mainChart) mainChart.destroy();
+      const mCtx = document.getElementById('debtMainChart').getContext('2d');
+
+      if (mainChartMode === 'doughnut') {
+        mainChart = new Chart(mCtx, {
+          type: 'doughnut',
+          data: {
+            labels: active.map(a => a.name),
+            datasets: [{
+              data: active.map(a => a.balance),
+              backgroundColor: active.map((_, i) => CHART_COLORS[i % CHART_COLORS.length]),
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 10 } } },
+              tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.raw)}` } }
+            }
+          }
+        });
+      } else if (mainChartMode === 'payoff') {
+        const baseline = simulatePayoff(active, 0, currentStrategy);
+        const boosted = simulatePayoff(active, extraPayment, currentStrategy);
+        const maxLen = Math.max(baseline.series.length, boosted.series.length);
+        const labels = Array.from({ length: maxLen }, (_, i) => (i === 0 ? 'Now' : `M${i}`));
+
+        mainChart = new Chart(mCtx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Minimums',
+                data: baseline.series,
+                borderColor: '#94a3b8',
+                borderDash: [5, 5],
+                tension: 0.25,
+                pointRadius: 0,
+                borderWidth: 2
+              },
+              {
+                label: `+${formatINR(extraPayment)}/mo`,
+                data: boosted.series,
+                borderColor: '#059669',
+                backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                fill: true,
+                tension: 0.25,
+                pointRadius: 0,
+                borderWidth: 2.5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 10 } } },
+              tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatINR(ctx.raw)}` } }
+            },
+            scales: {
+              x: { ticks: { maxTicksLimit: 6, font: { size: 10 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (v) => '₹' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v) } }
+            }
+          }
+        });
+      } else {
+        const sorted = getSortedAccounts(accounts);
+        const isApr = mainChartMode === 'apr';
+        mainChart = new Chart(mCtx, {
+          type: 'bar',
+          data: {
+            labels: sorted.map(a => a.name.length > 14 ? a.name.slice(0, 12) + '…' : a.name),
+            datasets: [{
+              data: sorted.map(a => (isApr ? a.apr : a.balance)),
+              backgroundColor: sorted.map(a => isApr ? (a.apr >= 20 ? '#e11d48' : a.apr >= 12 ? '#d97706' : '#059669') : (a.type === 'credit_card' ? '#4f46e5' : '#0284c7')),
+              borderRadius: 8,
+              maxBarThickness: 38
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: (ctx) => isApr ? ` ${ctx.raw.toFixed(1)}% APR` : ` ${formatINR(ctx.raw)}` } }
+            },
+            scales: {
+              x: { ticks: { font: { size: 10 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (v) => isApr ? `${v}%` : '₹' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v) } }
+            }
+          }
+        });
+      }
+    }
+
+    function renderSimulator() {
+      document.getElementById('extraPaymentLabel').textContent = `${formatINR(extraPayment)} / mo`;
+      const active = accounts.filter(a => a.balance > 0);
+      if (active.length === 0) {
+        document.getElementById('simMonthsValue').textContent = '0m';
+        document.getElementById('simTimeSavedValue').textContent = '—';
+        document.getElementById('simInterestSavedValue').textContent = '₹0';
+        document.getElementById('simTargetNote').textContent = 'Add an account to simulate your payoff timeline.';
+        return;
+      }
+
+      const baseline = simulatePayoff(active, 0, currentStrategy);
+      const boosted = simulatePayoff(active, extraPayment, currentStrategy);
+      const monthsSaved = Math.max(0, baseline.months - boosted.months);
+      const interestSaved = Math.max(0, baseline.totalInterest - boosted.totalInterest);
+
+      document.getElementById('simMonthsValue').textContent = formatMonths(boosted.months);
+      document.getElementById('simTimeSavedValue').textContent = monthsSaved > 0 ? formatMonths(monthsSaved) : '0m';
+      document.getElementById('simInterestSavedValue').textContent = formatINR(interestSaved);
+      document.getElementById('simTargetNote').textContent = `First target: "${boosted.firstTarget}"`;
+    }
+
+    function renderSummary() {
+      const totalDebt = accounts.reduce((sum, acc) => sum + acc.balance, 0);
+      const totalMin = accounts.reduce((sum, acc) => sum + acc.minPayment, 0);
+
+      document.getElementById('totalDebtValue').textContent = formatINR(totalDebt);
+      document.getElementById('totalMinValue').textContent = formatINR(totalMin);
+      document.getElementById('accountCountNote').textContent = accounts.length === 1 ? '1 account' : `${accounts.length} accounts`;
+
+      if (accounts.length === 0) {
+        document.getElementById('highestAprValue').textContent = '0%';
+        document.getElementById('highestAprName').textContent = 'None';
+      } else {
+        const highest = accounts.reduce((max, acc) => (acc.apr > max.apr ? acc : max), accounts[0]);
+        document.getElementById('highestAprValue').textContent = `${highest.apr.toFixed(1)}%`;
+        document.getElementById('highestAprName').textContent = highest.name;
+      }
+    }
+
+    function getSortedAccounts(list) {
+      const copy = [...list];
+      if (currentSort === 'apr_desc') copy.sort((a, b) => b.apr - a.apr);
+      else if (currentSort === 'balance_asc') copy.sort((a, b) => a.balance - b.balance);
+      else if (currentSort === 'balance_desc') copy.sort((a, b) => b.balance - a.balance);
+      return copy;
+    }
+
+    function renderAccounts() {
+      const list = document.getElementById('accountsList');
+      const filtered = currentFilter === 'all' ? accounts : accounts.filter(acc => acc.type === currentFilter);
+      const sorted = getSortedAccounts(filtered);
+
+      if (sorted.length === 0) {
+        list.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">No accounts yet. Tap <strong>+ Add</strong> below.</div>`;
+        return;
+      }
+
+      list.innerHTML = sorted.map(acc => {
+        const isCard = acc.type === 'credit_card';
+        const badgeClass = isCard ? 'bg-indigo-50 text-indigo-700 border-indigo-200' : 'bg-sky-50 text-sky-700 border-sky-200';
+        const badgeLabel = isCard ? 'Card' : 'Loan';
+        const orig = acc.originalBalance > 0 ? acc.originalBalance : acc.balance;
+        const paidPct = orig > 0 ? Math.min(100, Math.max(0, Math.round(((orig - acc.balance) / orig) * 100))) : 100;
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs" data-id="${escapeHtml(acc.id)}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(acc.name)}</h3>
+                  <span class="px-1.5 py-0.5 text-[10px] font-medium rounded-full border shrink-0 ${badgeClass}">${badgeLabel}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${acc.apr.toFixed(1)}% APR • Min ${formatINR(acc.minPayment)}/mo</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-base font-bold text-slate-900">${formatINR(acc.balance)}</p>
+                <p class="text-[10px] text-slate-400">${paidPct}% paid</p>
+              </div>
+            </div>
+
+            <div class="mt-2.5 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: ${paidPct}%"></div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="1" step="any" placeholder="₹ Pay" aria-label="Payment for ${escapeHtml(acc.name)}" class="payment-input w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <button type="button" data-action="pay" data-id="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-lg">Pay</button>
+                <button type="button" data-action="pay_min" data-id="${escapeHtml(acc.id)}" class="px-2.5 py-1.5 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg">Min</button>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="edit" data-id="${escapeHtml(acc.id)}" class="px-2 py-1.5 text-[11px] font-medium text-slate-600 rounded-lg">Edit</button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(acc.id)}" class="px-2 py-1.5 text-[11px] font-medium text-rose-600 rounded-lg">✕</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderLayer2() {
+      renderSummary();
+      renderSimulator();
+      renderCharts();
+      renderAccounts();
+    }
+
+    // Add Bottom Sheet Modal
+    const addSheet = document.getElementById('addSheetModal');
+    let addMode = 'l1';
+
+    function setAddMode(mode) {
+      addMode = mode;
+      document.querySelectorAll('.add-mode-btn').forEach(b => {
+        const active = b.dataset.addmode === mode;
+        b.className = active
+          ? 'add-mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-slate-900 shadow-xs'
+          : 'add-mode-btn px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600';
+      });
+      if (mode === 'l1') {
+        document.getElementById('l1Form').classList.remove('hidden');
+        document.getElementById('debtForm').classList.add('hidden');
+      } else {
+        document.getElementById('l1Form').classList.add('hidden');
+        document.getElementById('debtForm').classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('openAddSheetBtn').addEventListener('click', () => {
+      setAddMode(activeLayer === 'layer2' ? 'l2' : 'l1');
+      addSheet.classList.remove('hidden');
+      addSheet.classList.add('flex');
+    });
+    document.getElementById('closeAddSheetBtn').addEventListener('click', () => {
+      addSheet.classList.add('hidden');
+      addSheet.classList.remove('flex');
+    });
+    document.querySelectorAll('.add-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => setAddMode(btn.dataset.addmode));
+    });
+
+    document.getElementById('l1Form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.getElementById('l1Type').value;
+      const title = document.getElementById('l1Title').value.trim();
+      const amount = parseFloat(document.getElementById('l1Amount').value);
+      const err = document.getElementById('l1Error');
+
+      if (!title || Number.isNaN(amount) || amount <= 0) {
+        err.textContent = 'Enter a description and amount above ₹0.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      err.classList.add('hidden');
+      l1Items.unshift({ id: 'tx-' + Date.now(), type, title, amount });
+      saveL1Data();
+      e.target.reset();
+      addSheet.classList.add('hidden');
+      addSheet.classList.remove('flex');
+      if (activeLayer !== 'layer1') switchLayer('layer1');
+      else renderLayer1();
+      showToast(`Added "${title}"`);
+    });
+
+    document.getElementById('debtForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('accountName').value.trim();
+      const type = document.getElementById('accountType').value;
+      const balance = parseFloat(document.getElementById('accountBalance').value);
+      const apr = parseFloat(document.getElementById('accountApr').value);
+      const minPayment = parseFloat(document.getElementById('accountMinPayment').value);
+      const err = document.getElementById('formError');
+
+      if (!name || Number.isNaN(balance) || balance < 0 || Number.isNaN(apr) || apr < 0 || Number.isNaN(minPayment) || minPayment < 0) {
+        err.textContent = 'Fill in all fields with valid numbers.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      err.classList.add('hidden');
+      accounts.unshift(normalizeAccount({ id: 'acc-' + Date.now(), name, type, balance, originalBalance: balance, apr, minPayment }));
+      saveAccounts();
+      e.target.reset();
+      addSheet.classList.add('hidden');
+      addSheet.classList.remove('flex');
+      if (activeLayer !== 'layer2') switchLayer('layer2');
+      else renderLayer2();
+      showToast(`Added "${name}"`);
+    });
+
+    // Layer 2 Controls
+    document.querySelectorAll('.mainchart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        mainChartMode = btn.dataset.mainchart;
+        document.querySelectorAll('.mainchart-btn').forEach(b => {
+          const active = b.dataset.mainchart === mainChartMode;
+          b.className = active
+            ? 'mainchart-btn px-2 py-1 text-[10px] font-semibold rounded-md bg-white text-slate-900 shadow-xs'
+            : 'mainchart-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600';
+        });
+        renderCharts();
+      });
+    });
+
+    document.getElementById('extraPaymentSlider').addEventListener('input', (e) => {
+      extraPayment = parseInt(e.target.value, 10) || 0;
+      renderSimulator();
+      if (mainChartMode === 'payoff') renderCharts();
+    });
+
+    document.querySelectorAll('.strategy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentStrategy = btn.dataset.strategy;
+        document.querySelectorAll('.strategy-btn').forEach(b => {
+          const active = b.dataset.strategy === currentStrategy;
+          b.className = active
+            ? 'strategy-btn px-2 py-1 text-[10px] font-semibold rounded-md bg-white text-slate-900 shadow-xs'
+            : 'strategy-btn px-2 py-1 text-[10px] font-medium rounded-md text-slate-600';
+        });
+        renderSimulator();
+        if (mainChartMode === 'payoff') renderCharts();
+      });
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      currentSort = e.target.value;
+      renderAccounts();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const active = b.dataset.filter === currentFilter;
+          b.className = active
+            ? 'filter-btn px-2 py-1 text-[11px] font-semibold rounded-lg bg-slate-900 text-white'
+            : 'filter-btn px-2 py-1 text-[11px] font-medium rounded-lg bg-white text-slate-600 border border-slate-200';
+        });
+        renderAccounts();
+      });
+    });
+
+    // Edit Modal
+    const editModal = document.getElementById('editModal');
+    function openEditModal(acc) {
+      document.getElementById('editId').value = acc.id;
+      document.getElementById('editName').value = acc.name;
+      document.getElementById('editType').value = acc.type;
+      document.getElementById('editBalance').value = acc.balance;
+      document.getElementById('editApr').value = acc.apr;
+      document.getElementById('editMinPayment').value = acc.minPayment;
+      document.getElementById('editError').classList.add('hidden');
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+    }
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+    }
+    document.getElementById('closeEditBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+
+    document.getElementById('editForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const name = document.getElementById('editName').value.trim();
+      const type = document.getElementById('editType').value;
+      const balance = parseFloat(document.getElementById('editBalance').value);
+      const apr = parseFloat(document.getElementById('editApr').value);
+      const minPayment = parseFloat(document.getElementById('editMinPayment').value);
+      const err = document.getElementById('editError');
+
+      if (!name || Number.isNaN(balance) || balance < 0 || Number.isNaN(apr) || apr < 0 || Number.isNaN(minPayment) || minPayment < 0) {
+        err.textContent = 'Enter valid non-negative numbers.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const idx = accounts.findIndex(a => a.id === id);
+      if (idx !== -1) {
+        const prevOrig = accounts[idx].originalBalance || balance;
+        accounts[idx] = normalizeAccount({ ...accounts[idx], name, type, balance, originalBalance: Math.max(prevOrig, balance), apr, minPayment });
+        saveAccounts();
+        renderLayer2();
+        showToast(`Updated "${name}"`);
+      }
+      closeEditModal();
+    });
+
+    document.getElementById('accountsList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const idx = accounts.findIndex(acc => acc.id === id);
+      if (idx === -1) return;
+
+      if (action === 'delete') {
+        const removedName = accounts[idx].name;
+        accounts.splice(idx, 1);
+        saveAccounts();
+        renderLayer2();
+        showToast(`Removed "${removedName}"`);
+      } else if (action === 'edit') {
+        openEditModal(accounts[idx]);
+      } else if (action === 'pay_min') {
+        const payAmt = Math.min(accounts[idx].balance, accounts[idx].minPayment);
+        if (payAmt <= 0) { showToast('Already at ₹0'); return; }
+        const prevTotal = accounts.reduce((s, a) => s + a.balance, 0);
+        accounts[idx].balance = Math.max(0, accounts[idx].balance - payAmt);
+        const newTotal = accounts.reduce((s, a) => s + a.balance, 0);
+        const isPaidOff = accounts[idx].balance === 0;
+        saveAccounts();
+        renderLayer2();
+        triggerPaymentAnimation(id, payAmt, isPaidOff, prevTotal, newTotal);
+        showToast(isPaidOff ? `Paid off "${accounts[idx].name}"!` : `Paid ${formatINR(payAmt)}`);
+      } else if (action === 'pay') {
+        const card = btn.closest('article');
+        const payment = parseFloat(card.querySelector('.payment-input').value);
+        if (Number.isNaN(payment) || payment <= 0) { showToast('Enter payment > ₹0'); return; }
+        const prevTotal = accounts.reduce((s, a) => s + a.balance, 0);
+        const actualPaid = Math.min(accounts[idx].balance, payment);
+        accounts[idx].balance = Math.max(0, accounts[idx].balance - payment);
+        const newTotal = accounts.reduce((s, a) => s + a.balance, 0);
+        const isPaidOff = accounts[idx].balance === 0;
+        saveAccounts();
+        renderLayer2();
+        triggerPaymentAnimation(id, actualPaid > 0 ? actualPaid : payment, isPaidOff, prevTotal, newTotal);
+        showToast(isPaidOff ? `Paid off "${accounts[idx].name}"!` : `Recorded ${formatINR(payment)}`);
+      }
+    });
+
+    // More Menu Modal
+    const menuModal = document.getElementById('menuModal');
+    function closeMenuModal() {
+      menuModal.classList.add('hidden');
+      menuModal.classList.remove('flex');
+    }
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      document.getElementById('installGuideBox').classList.add('hidden');
+      menuModal.classList.remove('hidden');
+      menuModal.classList.add('flex');
+    });
+    document.getElementById('closeMenuBtn').addEventListener('click', closeMenuModal);
+
+    document.getElementById('installPwaBtn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        closeMenuModal();
+      } else {
+        document.getElementById('installGuideBox').classList.toggle('hidden');
+      }
+    });
+
+    document.getElementById('resetSamplesBtn').addEventListener('click', () => {
+      l1Items = DEFAULT_L1_ITEMS.map(i => ({ ...i }));
+      l1Goal = 50000;
+      document.getElementById('l1GoalInput').value = l1Goal;
+      accounts = DEFAULT_ACCOUNTS.map(normalizeAccount);
+      saveL1Data();
+      saveAccounts();
+      closeMenuModal();
+      if (activeLayer === 'layer1') renderLayer1();
+      else renderLayer2();
+      showToast('Loaded sample data');
+    });
+
+    const confirmModal = document.getElementById('confirmModal');
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      closeMenuModal();
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    });
+    document.getElementById('cancelClearBtn').addEventListener('click', () => {
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    });
+    document.getElementById('confirmClearBtn').addEventListener('click', () => {
+      l1Items = [];
+      accounts = [];
+      saveL1Data();
+      saveAccounts();
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+      if (activeLayer === 'layer1') renderLayer1();
+      else renderLayer2();
+      showToast('All data cleared');
+    });
+
+    // PDF Report Generator
+    function generatePDFReport() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF library loading, try again.');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, pageWidth, 74, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text('Personal Finance & Debt Report', 40, 34);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(148, 163, 184);
+      doc.text('Generated on ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), 40, 53);
+
+      let y = 98;
+      const totalSavings = l1Items.filter(i => i.type === 'savings').reduce((s, i) => s + i.amount, 0);
+      const totalExpenses = l1Items.filter(i => i.type === 'expense').reduce((s, i) => s + i.amount, 0);
+      const netBalance = totalSavings - totalExpenses;
+      const goalPct = l1Goal > 0 ? Math.min(100, Math.round((totalSavings / l1Goal) * 100)) : 0;
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Layer 1: Savings & Expenses', 40, y);
+      y += 14;
+
+      doc.autoTable({
+        startY: y,
+        head: [['Total Savings', 'Total Expenses', 'Net Balance', 'Goal Progress']],
+        body: [[formatINR_PDF(totalSavings), formatINR_PDF(totalExpenses), formatINR_PDF(netBalance), `${goalPct}%`]],
+        theme: 'grid',
+        headStyles: { fillColor: [5, 150, 105], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 9.5 },
+        margin: { left: 40, right: 40 }
+      });
+      y = doc.lastAutoTable.finalY + 12;
+
+      if (l1Items.length > 0) {
+        doc.autoTable({
+          startY: y,
+          head: [['Description', 'Type', 'Amount']],
+          body: l1Items.map(i => [i.title, i.type === 'expense' ? 'Expense' : 'Savings', (i.type === 'expense' ? '- ' : '+ ') + formatINR_PDF(i.amount)]),
+          theme: 'striped',
+          headStyles: { fillColor: [51, 65, 85], textColor: 255, fontSize: 9 },
+          bodyStyles: { fontSize: 9 },
+          margin: { left: 40, right: 40 }
+        });
+        y = doc.lastAutoTable.finalY + 24;
+      }
+
+      if (y > 680) { doc.addPage(); y = 48; }
+
+      const totalDebt = accounts.reduce((s, a) => s + a.balance, 0);
+      const totalMin = accounts.reduce((s, a) => s + a.minPayment, 0);
+      const highestApr = accounts.length > 0 ? Math.max(...accounts.map(a => a.apr)) : 0;
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Layer 2: Debt & Loans', 40, y);
+      y += 14;
+
+      doc.autoTable({
+        startY: y,
+        head: [['Total Debt', 'Monthly Minimums', 'Highest APR', 'Accounts']],
+        body: [[formatINR_PDF(totalDebt), formatINR_PDF(totalMin), `${highestApr.toFixed(1)}%`, String(accounts.length)]],
+        theme: 'grid',
+        headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 9 },
+        bodyStyles: { fontSize: 9.5 },
+        margin: { left: 40, right: 40 }
+      });
+      y = doc.lastAutoTable.finalY + 12;
+
+      if (accounts.length > 0) {
+        doc.autoTable({
+          startY: y,
+          head: [['Account', 'Type', 'Balance', 'APR', 'Min / Mo', 'Paid %']],
+          body: getSortedAccounts(accounts).map(acc => {
+            const orig = acc.originalBalance > 0 ? acc.originalBalance : acc.balance;
+            const paidPct = orig > 0 ? Math.min(100, Math.max(0, Math.round(((orig - acc.balance) / orig) * 100))) : 100;
+            return [acc.name, acc.type === 'credit_card' ? 'Card' : 'Loan', formatINR_PDF(acc.balance), `${acc.apr.toFixed(1)}%`, formatINR_PDF(acc.minPayment), `${paidPct}%`];
+          }),
+          theme: 'striped',
+          headStyles: { fillColor: [51, 65, 85], textColor: 255, fontSize: 9 },
+          bodyStyles: { fontSize: 9 },
+          margin: { left: 40, right: 40 }
+        });
+      }
+
+      doc.save('Personal_Finance_Debt_Report.pdf');
+      showToast('PDF report downloaded!');
+    }
+
+    document.getElementById('downloadPdfBtn').addEventListener('click', generatePDFReport);
+
+    // Initialize
+    loadAllData();
+    renderLayer1();
+  </script>
+</body>
+</html>

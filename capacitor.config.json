@@ -1,0 +1,6 @@
+{
+  "appId": "com.personal.moneydebt",
+  "appName": "Money & Debt",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
